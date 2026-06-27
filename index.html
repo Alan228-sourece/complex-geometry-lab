@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лаборатория вычислительной комплексной геометрии</title>
+<meta name="description" content="Научная группа А. Б. Богатырёва: численные методы для задач комплексного анализа и геометрии — римановы поверхности, экстремальные многочлены, конформные отображения, абелевы интегралы.">
+
+<!--
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║  ПЛЕЙСХОЛДЕРЫ — заменить на реальные данные:                       ║
+  ║   • имена сотрудников           → секция «коллектив»  [имя]        ║
+  ║   • e-mail и расписание семинара → секции «семинар» / «контакты»   ║
+  ║   • список публикаций           → секция «публикации» [выходные…]  ║
+  ║   • ссылки на репозитории        → секция «софт»  href="#"          ║
+  ╚══════════════════════════════════════════════════════════════════╝
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ============================== ТОКЕНЫ ============================== */
+:root{
+  --bg:#0E1116;          /* графит */
+  --bg-2:#141a22;        /* панель */
+  --bg-3:#1a212c;        /* приподнятая поверхность */
+  --ink:#E9ECEF;         /* основной текст */
+  --ink-2:#A7B1BC;       /* вторичный */
+  --ink-3:#6B7682;       /* приглушённый */
+  --line:rgba(150,172,194,.13);
+  --line-2:rgba(150,172,194,.24);
+  --accent:#73B5AC;      /* приглушённый циан-тил (с аргументного круга) */
+  --accent-dim:rgba(115,181,172,.14);
+  --zero:#6FD6B6;        /* нуль (обмотка +) */
+  --pole:#E48BB6;        /* полюс (обмотка −) */
+
+  --serif:'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --sans:'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --mono:'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --maxw:1180px;
+  --pad:clamp(20px,5vw,64px);
+}
+
+/* ============================== БАЗА ============================== */
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:16px;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none;}
+img,canvas,svg{display:block;max-width:100%;}
+::selection{background:rgba(115,181,172,.28);}
+
+.wrap{max-width:var(--maxw);margin:0 auto;padding-inline:var(--pad);}
+
+/* фокус */
+a:focus-visible,button:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+  border-radius:2px;
+}
+
+/* приглушённая сетка комплексной плоскости (только тёмные блоки) */
+.grid-bg{
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:46px 46px;
+  background-position:center;
+  opacity:.5;
+  -webkit-mask-image:radial-gradient(120% 100% at 70% 30%,#000 30%,transparent 85%);
+          mask-image:radial-gradient(120% 100% at 70% 30%,#000 30%,transparent 85%);
+}
+
+/* ============================== ШАПКА ============================== */
+.nav{
+  position:sticky;top:0;z-index:50;
+  border-bottom:1px solid transparent;
+  transition:background .3s ease,border-color .3s ease,backdrop-filter .3s ease;
+}
+.nav.scrolled{
+  background:rgba(14,17,22,.78);
+  backdrop-filter:blur(12px) saturate(140%);
+  border-bottom:1px solid var(--line);
+}
+.nav__in{display:flex;align-items:center;gap:22px;height:64px;}
+.brand{display:flex;align-items:center;gap:11px;flex:none;margin-right:auto;}
+.brand__mark{width:26px;height:26px;flex:none;}
+.brand__mark line{stroke:var(--ink-2);stroke-width:1.4;}
+.brand__mark circle{fill:var(--accent);}
+.brand__name{font-family:var(--mono);font-size:.78rem;letter-spacing:.04em;color:var(--ink);line-height:1.2;}
+.brand__name b{font-weight:600;display:block;}
+.brand__name span{color:var(--ink-3);font-size:.66rem;}
+.nav__links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;}
+.nav__links::-webkit-scrollbar{display:none;}
+.nav__link{
+  font-family:var(--mono);font-size:.74rem;letter-spacing:.02em;
+  color:var(--ink-2);padding:7px 11px;border-radius:6px;white-space:nowrap;
+  transition:color .18s,background .18s;
+}
+.nav__link:hover{color:var(--ink);background:var(--accent-dim);}
+.nav__link.active{color:var(--accent);}
+
+/* ============================== ГЕРОЙ ============================== */
+.hero{position:relative;border-bottom:1px solid var(--line);overflow:hidden;}
+.hero__in{
+  position:relative;z-index:1;
+  display:grid;grid-template-columns:1.04fr 1fr;gap:clamp(28px,5vw,72px);
+  align-items:center;
+  padding-block:clamp(48px,8vw,104px);
+}
+.hero__kicker{
+  font-family:var(--mono);font-size:.76rem;letter-spacing:.05em;
+  color:var(--accent);margin:0 0 22px;
+  display:flex;align-items:center;gap:10px;
+}
+.hero__kicker::before{content:"";width:26px;height:1px;background:var(--accent);opacity:.6;}
+.hero__title{
+  font-family:var(--serif);font-weight:600;
+  font-size:clamp(2.5rem,6.2vw,4.6rem);
+  line-height:1.02;letter-spacing:-.018em;
+  margin:0 0 26px;color:#fff;
+}
+.hero__title em{font-style:italic;color:var(--ink-2);font-weight:400;}
+.hero__lede{
+  font-family:var(--serif);font-size:clamp(1.04rem,1.7vw,1.22rem);
+  line-height:1.55;color:var(--ink-2);max-width:34ch;margin:0 0 28px;
+}
+.hero__chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{
+  font-family:var(--mono);font-size:.72rem;color:var(--ink-2);
+  border:1px solid var(--line-2);border-radius:100px;padding:5px 13px;
+}
+
+/* приборная панель раскраски */
+.instrument{
+  position:relative;
+  height:min(64vh,540px);
+  border:1px solid var(--line-2);border-radius:14px;
+  background:#070a0e;overflow:hidden;
+  box-shadow:0 30px 80px -40px rgba(0,0,0,.9);
+}
+.instrument canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;}
+#overlay{cursor:crosshair;}
+.inst__corner{position:absolute;width:13px;height:13px;border:1px solid rgba(231,236,239,.4);z-index:3;}
+.inst__corner.tl{top:9px;left:9px;border-right:0;border-bottom:0;}
+.inst__corner.tr{top:9px;right:9px;border-left:0;border-bottom:0;}
+.inst__corner.bl{bottom:9px;left:9px;border-right:0;border-top:0;}
+.inst__corner.br{bottom:9px;right:9px;border-left:0;border-top:0;}
+.inst__cap{
+  position:absolute;left:14px;top:14px;z-index:3;
+  font-family:var(--mono);font-size:.7rem;color:rgba(231,236,239,.62);
+  pointer-events:none;
+}
+.inst__cap .fx{color:#fff;}
+.inst__bar{
+  position:absolute;left:0;right:0;bottom:0;z-index:3;
+  display:flex;align-items:center;gap:10px;
+  padding:11px 14px;
+  background:linear-gradient(transparent,rgba(7,10,14,.86) 42%);
+  font-family:var(--mono);font-size:.72rem;
+}
+.inst__read{color:var(--ink);letter-spacing:.01em;}
+.inst__read b{color:var(--accent);font-weight:500;}
+.inst__btns{margin-left:auto;display:flex;gap:7px;}
+.ibtn{
+  font-family:var(--mono);font-size:.7rem;color:var(--ink-2);
+  background:rgba(255,255,255,.05);border:1px solid var(--line-2);
+  border-radius:6px;padding:5px 10px;cursor:pointer;
+  transition:color .15s,border-color .15s,background .15s;
+}
+.ibtn:hover{color:#fff;border-color:var(--accent);background:var(--accent-dim);}
+.inst__legend{position:absolute;right:14px;top:14px;z-index:3;display:flex;flex-direction:column;gap:5px;text-align:right;pointer-events:none;}
+.inst__legend span{font-family:var(--mono);font-size:.66rem;display:flex;align-items:center;gap:6px;justify-content:flex-end;}
+.dot{width:7px;height:7px;border-radius:50%;}
+.dot.z{background:var(--zero);}
+.dot.p{background:var(--pole);}
+
+/* ============================== СЕКЦИИ ============================== */
+.section{position:relative;padding-block:clamp(64px,9vw,118px);scroll-margin-top:72px;}
+.section + .section{border-top:1px solid var(--line);}
+.eyebrow{
+  font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--accent);margin:0 0 16px;
+  display:flex;align-items:center;gap:10px;
+}
+.eyebrow::before{content:"";width:18px;height:1px;background:currentColor;opacity:.7;}
+.h2{
+  font-family:var(--serif);font-weight:600;
+  font-size:clamp(1.7rem,3.4vw,2.7rem);line-height:1.08;letter-spacing:-.015em;
+  margin:0 0 18px;color:#fff;max-width:20ch;
+}
+.lede{font-family:var(--serif);font-size:clamp(1.06rem,1.6vw,1.26rem);line-height:1.55;color:var(--ink-2);max-width:62ch;margin:0;}
+.section__head{margin-bottom:clamp(40px,5vw,60px);max-width:760px;}
+.note{font-family:var(--mono);font-size:.74rem;color:var(--ink-3);margin:14px 0 0;}
+
+/* О лаборатории */
+.about{display:grid;grid-template-columns:1.4fr 1fr;gap:clamp(30px,5vw,70px);align-items:start;}
+.about p{color:var(--ink-2);margin:0 0 18px;}
+.about p:last-child{margin-bottom:0;}
+.about strong{color:var(--ink);font-weight:600;}
+.facts{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.fact{background:var(--bg-2);padding:18px 20px;}
+.fact__k{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px;}
+.fact__v{font-family:var(--serif);font-size:1.18rem;color:var(--ink);line-height:1.3;}
+
+/* направления исследований */
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+.rcard{background:var(--bg-2);padding:26px 24px 28px;display:flex;flex-direction:column;transition:background .2s;}
+.rcard:hover{background:var(--bg-3);}
+.rcard__fig{height:78px;margin:-2px 0 16px;}
+.rcard__fig svg{height:100%;width:auto;overflow:visible;}
+.rcard__tag{font-family:var(--mono);font-size:.72rem;color:var(--accent);margin-bottom:9px;}
+.rcard__formula{font-family:var(--mono);font-size:1.32rem;color:var(--ink);height:78px;display:flex;align-items:center;margin-bottom:16px;letter-spacing:.01em;}
+.rcard__formula small{color:var(--ink-3);font-size:.78rem;margin-left:2px;}
+.rcard h3{font-family:var(--serif);font-size:1.16rem;font-weight:600;line-height:1.25;margin:0 0 9px;color:var(--ink);}
+.rcard p{font-size:.92rem;color:var(--ink-2);margin:0;line-height:1.6;}
+.fig-stroke{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+.fig-axis{stroke:rgba(231,236,239,.28);stroke-width:1;}
+.fig-guide{stroke:rgba(231,236,239,.18);stroke-width:1;stroke-dasharray:2 3;}
+
+/* коллектив */
+.lead-card{
+  display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start;
+  background:var(--bg-2);border:1px solid var(--line-2);border-radius:14px;
+  padding:clamp(24px,3.4vw,38px);margin-bottom:1px;
+}
+.avatar{
+  width:96px;height:96px;border-radius:50%;flex:none;position:relative;
+  display:grid;place-items:center;overflow:hidden;
+  border:1px solid var(--line-2);
+}
+.avatar__wheel{position:absolute;inset:0;
+  background:conic-gradient(from -90deg,
+    hsl(0 46% 46%),hsl(60 46% 46%),hsl(120 46% 46%),
+    hsl(180 46% 46%),hsl(240 46% 46%),hsl(300 46% 46%),hsl(360 46% 46%));}
+.avatar::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(10,12,16,.55),rgba(10,12,16,.86));}
+.avatar span{position:relative;z-index:1;font-family:var(--mono);font-weight:600;font-size:1.5rem;color:#fff;letter-spacing:.02em;}
+.lead-card__role{font-family:var(--mono);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin:0 0 7px;}
+.lead-card h3{font-family:var(--serif);font-size:1.5rem;font-weight:600;margin:0 0 12px;color:#fff;}
+.lead-card p{color:var(--ink-2);margin:0 0 16px;max-width:64ch;}
+.tags{display:flex;flex-wrap:wrap;gap:7px;}
+.tag{font-family:var(--mono);font-size:.7rem;color:var(--ink-2);background:var(--accent-dim);border:1px solid var(--line);border-radius:5px;padding:4px 10px;}
+
+.people{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:1px;}
+.pcard{background:var(--bg-2);padding:22px 22px 24px;transition:background .2s;}
+.pcard:hover{background:var(--bg-3);}
+.pcard__role{font-family:var(--mono);font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px;}
+.pcard h4{font-family:var(--serif);font-size:1.18rem;font-weight:600;margin:0 0 6px;color:var(--ink);}
+.pcard p{font-size:.86rem;color:var(--ink-2);margin:0;}
+.pcard.join{display:flex;flex-direction:column;justify-content:center;background:var(--bg-3);}
+.pcard.join a{color:var(--accent);font-family:var(--mono);font-size:.82rem;margin-top:6px;}
+.pcard.join a:hover{text-decoration:underline;}
+
+/* публикации */
+.pubs{border-top:1px solid var(--line);}
+.pub{
+  display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:baseline;
+  padding:22px 4px;border-bottom:1px solid var(--line);
+  transition:padding-left .2s;
+}
+.pub:hover{padding-left:12px;background:linear-gradient(90deg,var(--accent-dim),transparent 60%);}
+.pub__mark{font-family:var(--mono);font-size:.78rem;color:var(--accent);white-space:nowrap;}
+.pub__title{font-family:var(--serif);font-size:1.1rem;color:var(--ink);line-height:1.4;}
+.pub__meta{font-family:var(--mono);font-size:.74rem;color:var(--ink-3);margin-top:4px;}
+
+/* семинар */
+.sem{
+  display:grid;grid-template-columns:1.1fr 1fr;gap:1px;
+  background:var(--line);border:1px solid var(--line-2);border-radius:14px;overflow:hidden;
+}
+.sem__main,.sem__next{background:var(--bg-2);padding:clamp(24px,3.2vw,36px);}
+.sem__next{background:var(--bg-3);}
+.sem__meta{font-family:var(--mono);font-size:.78rem;color:var(--accent);margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px;}
+.sem__main h3,.sem__next h3{font-family:var(--serif);font-size:1.3rem;font-weight:600;margin:0 0 12px;color:#fff;}
+.sem__main p,.sem__next p{color:var(--ink-2);margin:0 0 14px;}
+.sem__main p:last-child,.sem__next p:last-child{margin-bottom:0;}
+.sem a{color:var(--accent);border-bottom:1px solid var(--line-2);}
+.sem a:hover{border-color:var(--accent);}
+.sem__label{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px;}
+
+/* софт */
+.sgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+.scard{background:var(--bg-2);padding:26px 26px 24px;display:flex;flex-direction:column;transition:background .2s;}
+.scard:hover{background:var(--bg-3);}
+.scard__top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;}
+.scard__name{font-family:var(--mono);font-size:1.02rem;color:var(--ink);font-weight:500;}
+.scard__lang{font-family:var(--mono);font-size:.68rem;color:var(--accent);border:1px solid var(--line-2);border-radius:5px;padding:3px 8px;flex:none;}
+.scard p{font-size:.92rem;color:var(--ink-2);margin:0 0 16px;flex:1;}
+.scard__link{font-family:var(--mono);font-size:.78rem;color:var(--ink-2);transition:color .15s;align-self:flex-start;}
+.scard:hover .scard__link{color:var(--accent);}
+
+/* контакты */
+.contact{display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,5vw,64px);align-items:center;}
+.contact__big{font-family:var(--serif);font-size:clamp(1.7rem,3.2vw,2.5rem);font-weight:600;color:#fff;line-height:1.1;letter-spacing:-.015em;margin:0 0 18px;}
+.contact p{color:var(--ink-2);margin:0 0 22px;max-width:46ch;}
+.cmail{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:1.04rem;color:var(--accent);border-bottom:1px solid var(--line-2);padding-bottom:3px;}
+.cmail:hover{border-color:var(--accent);}
+.cmeta{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.cmeta__row{background:var(--bg-2);padding:18px 20px;}
+.cmeta__k{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px;}
+.cmeta__v{color:var(--ink);font-size:.96rem;}
+
+/* подвал */
+.foot{position:relative;border-top:1px solid var(--line);overflow:hidden;}
+.foot__in{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:18px;padding-block:38px;}
+.foot__brand{font-family:var(--serif);font-size:1.05rem;color:var(--ink);}
+.foot__meta{font-family:var(--mono);font-size:.72rem;color:var(--ink-3);}
+.foot__egg{margin-left:auto;font-family:var(--mono);font-size:.72rem;color:var(--ink-3);}
+.foot__egg b{color:var(--accent);}
+
+/* анимация появления */
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);}
+.reveal.in{opacity:1;transform:none;}
+
+/* ============================== АДАПТИВ ============================== */
+@media (max-width:980px){
+  .hero__in{grid-template-columns:1fr;}
+  .instrument{height:min(58vw,360px);order:2;}
+  .about{grid-template-columns:1fr;}
+  .rgrid{grid-template-columns:repeat(2,1fr);}
+  .people{grid-template-columns:repeat(2,1fr);}
+  .sem{grid-template-columns:1fr;}
+  .contact{grid-template-columns:1fr;}
+}
+@media (max-width:620px){
+  .nav__in{height:58px;gap:14px;}
+  .brand__name span{display:none;}
+  .rgrid{grid-template-columns:1fr;}
+  .people{grid-template-columns:1fr;}
+  .sgrid{grid-template-columns:1fr;}
+  .lead-card{grid-template-columns:1fr;gap:18px;}
+  .cmeta,.facts{grid-template-columns:1fr;}
+  .inst__legend{display:none;}
+}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  .reveal{opacity:1;transform:none;transition:none;}
+  *{animation:none!important;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- ШАПКА -->
+<header class="nav" id="nav">
+  <div class="wrap nav__in">
+    <a class="brand" href="#top" aria-label="На главную">
+      <svg class="brand__mark" viewBox="0 0 26 26" aria-hidden="true">
+        <line x1="13" y1="2" x2="13" y2="24"/>
+        <line x1="2" y1="13" x2="24" y2="13"/>
+        <circle cx="17.5" cy="8.5" r="2.4"/>
+      </svg>
+      <span class="brand__name"><b>Комплексная геометрия</b><span>научная группа · А. Б. Богатырёв</span></span>
+    </a>
+    <nav class="nav__links" aria-label="Разделы">
+      <a class="nav__link" href="#about">о лаборатории</a>
+      <a class="nav__link" href="#research">исследования</a>
+      <a class="nav__link" href="#people">коллектив</a>
+      <a class="nav__link" href="#pubs">публикации</a>
+      <a class="nav__link" href="#seminar">семинар</a>
+      <a class="nav__link" href="#software">софт</a>
+      <a class="nav__link" href="#contacts">контакты</a>
+    </nav>
+  </div>
+</header>
+
+<a id="top"></a>
+
+<!-- ГЕРОЙ -->
+<section class="hero">
+  <div class="grid-bg"></div>
+  <div class="wrap hero__in">
+    <div class="hero__text">
+      <p class="hero__kicker">ℂ&nbsp;→&nbsp;ℂ &nbsp;·&nbsp; вычислительная комплексная геометрия</p>
+      <h1 class="hero__title">Геометрия,<br>превращённая<br>в&nbsp;<em>вычисление</em></h1>
+      <p class="hero__lede">Численные методы для задач, в которых ответ живёт на римановой поверхности, а получить его нужно числом.</p>
+      <div class="hero__chips">
+        <span class="chip">римановы поверхности</span>
+        <span class="chip">экстремальные многочлены</span>
+        <span class="chip">конформные отображения</span>
+      </div>
+    </div>
+
+    <!-- ПРИБОРНАЯ ПАНЕЛЬ: раскраска области f(z) -->
+    <div class="instrument" id="panel">
+      <canvas id="plane"></canvas>
+      <canvas id="overlay" aria-label="Интерактивная раскраска комплексной области рациональной функции f(z); перетаскивайте нули и полюсы." role="img"></canvas>
+      <span class="inst__corner tl"></span><span class="inst__corner tr"></span>
+      <span class="inst__corner bl"></span><span class="inst__corner br"></span>
+      <div class="inst__cap"><span class="fx">f(z) = ∏(z − zₖ) / ∏(z − pⱼ)</span><br>раскраска области · оттенок = arg&nbsp;f</div>
+      <div class="inst__legend">
+        <span><span class="dot z"></span>нуль zₖ</span>
+        <span><span class="dot p"></span>полюс pⱼ</span>
+      </div>
+      <div class="inst__bar">
+        <span class="inst__read" id="readout">z = <b>0.00</b> + <b>0.00</b>&thinsp;i</span>
+        <span class="inst__btns">
+          <button class="ibtn" id="btn-rand" type="button">случайно</button>
+          <button class="ibtn" id="btn-reset" type="button">сброс</button>
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+
+<!-- О ЛАБОРАТОРИИ -->
+<section class="section" id="about">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">о лаборатории</p>
+      <h2 class="h2">Между теорией приближений и римановыми поверхностями</h2>
+    </div>
+    <div class="about reveal">
+      <div>
+        <p>Многие точные задачи анализа — <strong>экстремальные многочлены</strong>, конформные отображения многоугольников, периоды абелевых интегралов — имеют красивый ответ на языке римановых поверхностей. Этот ответ почти никогда не выписывается формулой: его нужно <strong>вычислить</strong>.</p>
+        <p>Мы строим алгоритмы и программы, которые доводят такие задачи до числа: эффективно считаем матрицы периодов и тэта-функции, решаем уравнение Пелля&nbsp;–&nbsp;Абеля, строим многочлены Чебышёва&nbsp;–&nbsp;Золотарёва и численные конформные отображения. Развиваем программу, в которой экстремальные задачи теории приближений решаются через геометрию римановых поверхностей.</p>
+        <p>Результаты находят применение там, где комплексный анализ встречается с инженерией: синтез фильтров, задачи электростатики, гидродинамика, теория управления.</p>
+      </div>
+      <div class="facts">
+        <div class="fact"><div class="fact__k">база</div><div class="fact__v">ИВМ РАН · ВМК МГУ</div></div>
+        <div class="fact"><div class="fact__k">фокус</div><div class="fact__v">от теории к воспроизводимому вычислению</div></div>
+        <div class="fact"><div class="fact__k">инструменты</div><div class="fact__v">открытый код на Julia и Go</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- НАПРАВЛЕНИЯ -->
+<section class="section" id="research">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">направления исследований</p>
+      <h2 class="h2">Шесть линий, одна плоскость</h2>
+      <p class="lede">Темы пересекаются: тот же аппарат римановых поверхностей работает и в экстремальных задачах, и в униформизации.</p>
+    </div>
+    <div class="rgrid reveal">
+      <article class="rcard">
+        <div class="rcard__fig"><svg id="fig-cheb" viewBox="0 0 200 78" aria-hidden="true"></svg></div>
+        <p class="rcard__tag">min&ndash;max</p>
+        <h3>Экстремальные многочлены и теория приближений</h3>
+        <p>Задачи Чебышёва, Золотарёва, Ахиезера. Равноколебание, наименее уклоняющиеся многочлены и их представление через гиперэллиптические кривые.</p>
+      </article>
+
+      <article class="rcard">
+        <div class="rcard__formula">Ω<small>(period matrix)</small></div>
+        <p class="rcard__tag">moduli</p>
+        <h3>Римановы поверхности и их модули</h3>
+        <p>Гиперэллиптические кривые, базисы дифференциалов, матрицы периодов и тэта-функции. Эффективное вычисление точек в пространствах модулей.</p>
+      </article>
+
+      <article class="rcard">
+        <div class="rcard__fig"><svg id="fig-schottky" viewBox="0 0 200 78" aria-hidden="true"></svg></div>
+        <p class="rcard__tag">Γ&thinsp;\&thinsp;Ω</p>
+        <h3>Группы Шоттки и автоморфные формы</h3>
+        <p>Ряды Пуанкаре, фуксовы и клейновы группы, предельные множества. Униформизация и парные диски как порождающая конфигурация группы.</p>
+      </article>
+
+      <article class="rcard">
+        <div class="rcard__fig"><svg id="fig-conf" viewBox="0 0 200 78" aria-hidden="true"></svg></div>
+        <p class="rcard__tag">z ↦ w</p>
+        <h3>Конформные и квазиконформные отображения</h3>
+        <p>Отображения Шварца&nbsp;–&nbsp;Кристоффеля, численная конформная геометрия областей и многоугольников, сохраняющие углы сетки.</p>
+      </article>
+
+      <article class="rcard">
+        <div class="rcard__formula">P² − D·Q² = 1</div>
+        <p class="rcard__tag">∮ ω</p>
+        <h3>Абелевы интегралы и уравнение Пелля&nbsp;–&nbsp;Абеля</h3>
+        <p>Периоды, функциональное уравнение Пелля&nbsp;–&nbsp;Абеля, S-кривые и аналитическая теория. Связь решений с топологией поверхности.</p>
+      </article>
+
+      <article class="rcard">
+        <div class="rcard__formula">θ(z&thinsp;|&thinsp;Ω)</div>
+        <p class="rcard__tag">code</p>
+        <h3>Численные методы и научный софт</h3>
+        <p>Быстрые алгоритмы для тэта-функций, библиотеки на Julia и Go, воспроизводимые вычисления и визуализация комплексных объектов.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- КОЛЛЕКТИВ -->
+<section class="section" id="people">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">коллектив</p>
+      <h2 class="h2">Кто здесь работает</h2>
+    </div>
+
+    <!-- ЗАМЕНИТЬ имена сотрудников ниже -->
+    <div class="lead-card reveal">
+      <div class="avatar"><div class="avatar__wheel"></div><span>АБ</span></div>
+      <div>
+        <p class="lead-card__role">научный руководитель</p>
+        <h3>А. Б. Богатырёв</h3>
+        <p>Доктор физико-математических наук. Работает в области теории приближений и комплексного анализа: экстремальные многочлены (задачи Чебышёва, Золотарёва, Ахиезера), римановы поверхности, абелевы интегралы, уравнение Пелля&nbsp;–&nbsp;Абеля. Автор монографии об экстремальных многочленах и римановых поверхностях.</p>
+        <div class="tags">
+          <span class="tag">экстремальные многочлены</span>
+          <span class="tag">римановы поверхности</span>
+          <span class="tag">теория приближений</span>
+          <span class="tag">абелевы интегралы</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="people reveal">
+      <article class="pcard"><p class="pcard__role">студент · не ВМК МГУ</p><h4>Великин Максим</h4><p>Великий математик, автор экономической программы ПРБ, изобретатель критерия шоттковости и антиобоссывального гроба, лучший друг Алексея Навального </p></article>
+      <article class="pcard"><p class="pcard__role">аспирант</p><h4>Кирилл Малков</h4><p>Комплексные расширения очка барана</p></article>
+      <article class="pcard"><p class="pcard__role">аспирант</p><h4>Смирнов Матвей</h4><p>Жирный ублюдок</p></article>
+      <article class="pcard"><p class="pcard__role">студент · ВМК МГУ</p><h4>Сергей Роговой</h4><p>научный софт(говнокод) · Julia / Go</p></article>
+      <article class="pcard"><p class="pcard__role">инженер-программист</p><h4>Клод</h4><p>Реальный научный софт · Julia / Go</p></article>
+      <article class="pcard join"><p class="pcard__role">присоединиться</p><h4>Открыта позиция</h4><p>студенческие и аспирантские проекты</p><a href="#contacts">написать нам →</a></article>
+    </div>
+  </div>
+</section>
+
+<!-- ПУБЛИКАЦИИ -->
+<section class="section" id="pubs">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">избранные публикации</p>
+      <h2 class="h2">Что мы пишем</h2>
+      <p class="note">Представительная выборка. Полный список — на странице института или по запросу.</p>
+    </div>
+    <!-- ЗАМЕНИТЬ на реальный список (ниже — образец структуры) -->
+    <div class="pubs reveal">
+      <div class="pub">
+        <div class="pub__mark">монография</div>
+        <div><div class="pub__title">Экстремальные многочлены и римановы поверхности</div><div class="pub__meta">А. Б. Богатырёв · Springer / МЦНМО</div></div>
+      </div>
+      <div class="pub">
+        <div class="pub__mark">статья</div>
+        <div><div class="pub__title">Уравнение Пелля&nbsp;–&nbsp;Абеля и экстремальные задачи на гиперэллиптических кривых</div><div class="pub__meta">[журнал, год] · [выходные данные]</div></div>
+      </div>
+      <div class="pub">
+        <div class="pub__mark">статья</div>
+        <div><div class="pub__title">Эффективное вычисление матриц периодов и тэта-функций</div><div class="pub__meta">[журнал, год] · [выходные данные]</div></div>
+      </div>
+      <div class="pub">
+        <div class="pub__mark">препринт</div>
+        <div><div class="pub__title">Численная униформизация и ряды Пуанкаре для групп Шоттки</div><div class="pub__meta">[архив, год] · [выходные данные]</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- СЕМИНАР -->
+<section class="section" id="seminar">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">семинар</p>
+      <h2 class="h2">Семинар лаборатории</h2>
+    </div>
+    <!-- ЗАМЕНИТЬ день/время/аудиторию и ближайший доклад -->
+    <div class="sem reveal">
+      <div class="sem__main">
+        <p class="sem__meta"><span>[день]</span><span>[время]</span><span>[аудитория / онлайн]</span></p>
+        <h3>Вычислительная комплексная геометрия</h3>
+        <p>Доклады по текущим работам участников и приглашённых гостей: римановы поверхности, экстремальные задачи, конформные отображения, численные методы.</p>
+        <p>Хотите выступить или прийти — <a href="#contacts">напишите нам</a>.</p>
+      </div>
+      <div class="sem__next">
+        <p class="sem__label">ближайший доклад</p>
+        <h3>[тема доклада]</h3>
+        <p>[докладчик] · [дата]</p>
+        <p class="sem__label" style="margin-top:18px">формат</p>
+        <p>Очно и онлайн. Запись по запросу.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- СОФТ -->
+<section class="section" id="software">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">софт</p>
+      <h2 class="h2">Открытые инструменты</h2>
+      <p class="lede">Алгоритмы доведены до кода: воспроизводимые вычисления вместо «известно, что существует».</p>
+    </div>
+    <!-- ЗАМЕНИТЬ ссылки href="#" на реальные репозитории -->
+    <div class="sgrid reveal">
+      <article class="scard">
+        <div class="scard__top"><span class="scard__name">RSurf.jl</span><span class="scard__lang">Julia</span></div>
+        <p>Матрицы периодов, базисы дифференциалов и тэта-функции гиперэллиптических кривых.</p>
+        <a class="scard__link" href="#">репозиторий →</a>
+      </article>
+      <article class="scard">
+        <div class="scard__top"><span class="scard__name">chebyshev</span><span class="scard__lang">Julia</span></div>
+        <p>Построение экстремальных многочленов Чебышёва&nbsp;–&nbsp;Золотарёва через римановы поверхности.</p>
+        <a class="scard__link" href="#">репозиторий →</a>
+      </article>
+      <article class="scard">
+        <div class="scard__top"><span class="scard__name">schottky</span><span class="scard__lang">Julia</span></div>
+        <p>Ряды Пуанкаре, автоморфные формы и численная униформизация для групп Шоттки.</p>
+        <a class="scard__link" href="#">репозиторий →</a>
+      </article>
+      <article class="scard">
+        <div class="scard__top"><span class="scard__name">conformal</span><span class="scard__lang">Go</span></div>
+        <p>Численные конформные отображения областей и многоугольников (Шварц&nbsp;–&nbsp;Кристоффель).</p>
+        <a class="scard__link" href="#">репозиторий →</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- КОНТАКТЫ -->
+<section class="section" id="contacts">
+  <div class="wrap">
+    <div class="section__head reveal">
+      <p class="eyebrow">контакты</p>
+    </div>
+    <!-- ЗАМЕНИТЬ e-mail на реальный -->
+    <div class="contact reveal">
+      <div>
+        <p class="contact__big">Пишите — обсудим задачу, проект или доклад.</p>
+        <p>Открыты к сотрудничеству, студенческим работам и совместным вычислительным проектам на стыке комплексного анализа и приложений.</p>
+        <a class="cmail" href="mailto:lab@example.ru">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+          lab@example.ru
+        </a>
+      </div>
+      <div class="cmeta">
+        <div class="cmeta__row"><div class="cmeta__k">адрес</div><div class="cmeta__v">ИВМ РАН, ул. Губкина, 8, Москва</div></div>
+        <div class="cmeta__row"><div class="cmeta__k">аффилиация</div><div class="cmeta__v">ВМК МГУ им. М. В. Ломоносова</div></div>
+        <div class="cmeta__row"><div class="cmeta__k">студентам</div><div class="cmeta__v">темы курсовых и дипломов — по запросу</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ПОДВАЛ -->
+<footer class="foot">
+  <div class="grid-bg"></div>
+  <div class="wrap foot__in">
+    <span class="foot__brand">Лаборатория вычислительной комплексной геометрии</span>
+    <span class="foot__meta">© 2026 · Москва</span>
+    <span class="foot__egg">построено в&nbsp;<b>ℂ</b></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ============ ПРИБОРНАЯ ПАНЕЛЬ: раскраска области ============ */
+  var panel   = document.getElementById('panel');
+  var plane   = document.getElementById('plane');
+  var overlay = document.getElementById('overlay');
+  var readout = document.getElementById('readout');
+  if(panel && plane && overlay){
+    var pctx = plane.getContext('2d');
+    var octx = overlay.getContext('2d');
+    var off  = document.createElement('canvas');
+    var offc = off.getContext('2d');
+
+    var DEFAULT_ZEROS = [{x:-0.95,y:0.55},{x:0.85,y:-0.55},{x:0.05,y:1.05}];
+    var DEFAULT_POLES = [{x:-0.15,y:-0.95},{x:1.15,y:0.75}];
+    var zeros = clone(DEFAULT_ZEROS), poles = clone(DEFAULT_POLES);
+    var mouse = null, dragging = null, hovering = false;
+
+    function clone(a){return a.map(function(p){return {x:p.x,y:p.y};});}
+    function dpr(){return Math.min(window.devicePixelRatio||1, 2);}
+    function bounds(){
+      var w=panel.clientWidth, h=panel.clientHeight, reH=2.4, imH=reH*h/w;
+      return {reMin:-reH,reMax:reH,imMin:-imH,imMax:imH,w:w,h:h};
+    }
+    function toScreen(b,re,im){return {x:(re-b.reMin)/(b.reMax-b.reMin)*b.w, y:(b.imMax-im)/(b.imMax-b.imMin)*b.h};}
+    function toComplex(b,sx,sy){return {re:b.reMin+sx/b.w*(b.reMax-b.reMin), im:b.imMax-sy/b.h*(b.imMax-b.imMin)};}
+
+    function hsv2rgb(h,s,v){
+      var i=Math.floor(h*6), f=h*6-i, p=v*(1-s), q=v*(1-f*s), t=v*(1-(1-f)*s), r,g,b;
+      switch(i%6){case 0:r=v;g=t;b=p;break;case 1:r=q;g=v;b=p;break;case 2:r=p;g=v;b=t;break;
+        case 3:r=p;g=q;b=v;break;case 4:r=t;g=p;b=v;break;default:r=v;g=p;b=q;}
+      return [r*255,g*255,b*255];
+    }
+
+    function render(low){
+      var b=bounds(), d=dpr();
+      var fullW=Math.max(2,Math.round(b.w*d)), fullH=Math.max(2,Math.round(b.h*d));
+      if(plane.width!==fullW||plane.height!==fullH){plane.width=fullW;plane.height=fullH;}
+      var rw,rh;
+      if(low){rw=220;rh=Math.max(2,Math.round(rw*fullH/fullW));}
+      else{rw=Math.min(fullW,1000);rh=Math.max(2,Math.round(rw*fullH/fullW));}
+      off.width=rw;off.height=rh;
+      var img=offc.createImageData(rw,rh), data=img.data;
+      var nz=zeros.length, np=poles.length, idx=0;
+      for(var j=0;j<rh;j++){
+        var im=b.imMax-(j/(rh-1))*(b.imMax-b.imMin);
+        for(var i=0;i<rw;i++){
+          var re=b.reMin+(i/(rw-1))*(b.reMax-b.reMin);
+          var nr=1,ni=0,k,tx,ty,ar,ai;
+          for(k=0;k<nz;k++){tx=re-zeros[k].x;ty=im-zeros[k].y;ar=nr*tx-ni*ty;ai=nr*ty+ni*tx;nr=ar;ni=ai;}
+          var dr=1,di=0;
+          for(k=0;k<np;k++){tx=re-poles[k].x;ty=im-poles[k].y;ar=dr*tx-di*ty;ai=dr*ty+di*tx;dr=ar;di=ai;}
+          var den=dr*dr+di*di; if(den<1e-30)den=1e-30;
+          var fr=(nr*dr+ni*di)/den, fi=(ni*dr-nr*di)/den;
+          var arg=Math.atan2(fi,fr); var hue=arg/(2*Math.PI); if(hue<0)hue+=1;
+          var mod=Math.sqrt(fr*fr+fi*fi);
+          var lg=Math.log(mod+1e-12)/Math.LN2, frac=lg-Math.floor(lg);
+          var val=0.60+0.32*frac+0.12*Math.tanh(0.5*lg);
+          if(val<0.04)val=0.04; if(val>1)val=1;
+          var rgb=hsv2rgb(hue,0.90,val);
+          data[idx]=rgb[0];data[idx+1]=rgb[1];data[idx+2]=rgb[2];data[idx+3]=255;idx+=4;
+        }
+      }
+      offc.putImageData(img,0,0);
+      pctx.imageSmoothingEnabled=!low;
+      pctx.clearRect(0,0,fullW,fullH);
+      pctx.drawImage(off,0,0,rw,rh,0,0,fullW,fullH);
+      drawOverlay();
+    }
+
+    function drawOverlay(){
+      var b=bounds(), d=dpr(), w=b.w, h=b.h;
+      var ow=Math.round(w*d), oh=Math.round(h*d);
+      if(overlay.width!==ow||overlay.height!==oh){overlay.width=ow;overlay.height=oh;}
+      octx.setTransform(d,0,0,d,0,0);
+      octx.clearRect(0,0,w,h);
+      var o=toScreen(b,0,0);
+      // оси
+      octx.lineWidth=1; octx.strokeStyle='rgba(231,236,239,0.22)';
+      seg(o.x,0,o.x,h); seg(0,o.y,w,o.y);
+      // целочисленные засечки
+      octx.strokeStyle='rgba(231,236,239,0.16)';
+      for(var n=-2;n<=2;n++){ if(n===0)continue;
+        var px=toScreen(b,n,0).x; seg(px,o.y-4,px,o.y+4);
+        var py=toScreen(b,0,n).y; seg(o.x-4,py,o.x+4,py);
+      }
+      // крестик курсора
+      if(mouse){
+        octx.strokeStyle='rgba(255,255,255,0.30)';
+        octx.setLineDash([3,3]);
+        seg(mouse.x,0,mouse.x,h); seg(0,mouse.y,w,mouse.y);
+        octx.setLineDash([]);
+      }
+      // нули
+      octx.lineWidth=1.6;
+      zeros.forEach(function(z){var s=toScreen(b,z.x,z.y);
+        octx.strokeStyle='#6FD6B6'; octx.beginPath(); octx.arc(s.x,s.y,6.5,0,7); octx.stroke();
+        octx.fillStyle='rgba(111,214,182,0.25)'; octx.beginPath(); octx.arc(s.x,s.y,6.5,0,7); octx.fill();
+      });
+      // полюсы (крестики)
+      poles.forEach(function(p){var s=toScreen(b,p.x,p.y); octx.strokeStyle='#E48BB6'; octx.lineWidth=1.8;
+        octx.beginPath(); octx.moveTo(s.x-6,s.y-6); octx.lineTo(s.x+6,s.y+6);
+        octx.moveTo(s.x+6,s.y-6); octx.lineTo(s.x-6,s.y+6); octx.stroke();
+      });
+    }
+    function seg(x1,y1,x2,y2){octx.beginPath();octx.moveTo(x1,y1);octx.lineTo(x2,y2);octx.stroke();}
+
+    function pick(sx,sy){
+      var b=bounds(), best=null, bd=16*16;
+      function test(arr,type){arr.forEach(function(pt,i){var s=toScreen(b,pt.x,pt.y);var dx=s.x-sx,dy=s.y-sy,dd=dx*dx+dy*dy;if(dd<bd){bd=dd;best={type:type,i:i};}});}
+      test(zeros,'z'); test(poles,'p'); return best;
+    }
+    function fmt(v){return (v>=0?'':'−')+Math.abs(v).toFixed(2);}
+    function setReadout(c){readout.innerHTML='z = <b>'+fmt(c.re)+'</b> '+(c.im>=0?'+':'−')+' <b>'+Math.abs(c.im).toFixed(2)+'</b>&thinsp;i';}
+
+    function localPt(e){var r=overlay.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+
+    overlay.addEventListener('pointerdown',function(e){
+      var p=localPt(e), hit=pick(p.x,p.y);
+      if(hit){dragging=hit; overlay.setPointerCapture(e.pointerId); overlay.style.cursor='grabbing';}
+    });
+    overlay.addEventListener('pointermove',function(e){
+      var p=localPt(e); mouse=p; var b=bounds(), c=toComplex(b,p.x,p.y); setReadout(c);
+      if(dragging){
+        var arr=dragging.type==='z'?zeros:poles; arr[dragging.i].x=c.re; arr[dragging.i].y=c.im;
+        render(true);
+      }else{
+        var hit=pick(p.x,p.y); hovering=!!hit; overlay.style.cursor=hit?'grab':'crosshair';
+        drawOverlay();
+      }
+    });
+    function endDrag(){ if(dragging){dragging=null; overlay.style.cursor=hovering?'grab':'crosshair'; render(false);} }
+    overlay.addEventListener('pointerup',endDrag);
+    overlay.addEventListener('pointercancel',endDrag);
+    overlay.addEventListener('pointerleave',function(){mouse=null;drawOverlay();});
+
+    document.getElementById('btn-reset').addEventListener('click',function(){zeros=clone(DEFAULT_ZEROS);poles=clone(DEFAULT_POLES);render(false);});
+    document.getElementById('btn-rand').addEventListener('click',function(){
+      function rnd(){return +( -1.6 + Math.random()*3.2 ).toFixed(2);}
+      zeros=[{x:rnd(),y:rnd()},{x:rnd(),y:rnd()},{x:rnd(),y:rnd()}];
+      poles=[{x:rnd(),y:rnd()},{x:rnd(),y:rnd()}];
+      render(false);
+    });
+
+    // ресайз
+    var rt;
+    var ro=new ResizeObserver(function(){clearTimeout(rt);rt=setTimeout(function(){render(false);},120);});
+    ro.observe(panel);
+    requestAnimationFrame(function(){render(false);});
+  }
+
+  /* ============ МАЛЫЕ ФИГУРЫ (генерируются) ============ */
+  var SVGNS='http://www.w3.org/2000/svg';
+  function el(name,attrs){var n=document.createElementNS(SVGNS,name);for(var k in attrs)n.setAttribute(k,attrs[k]);return n;}
+
+  // Многочлен Чебышёва T5 — равноколебание на [-1,1]
+  (function(){var svg=document.getElementById('fig-cheb'); if(!svg)return;
+    var W=200,H=78,padX=8,padY=12,N=240,pts=[];
+    for(var i=0;i<=N;i++){var x=-1+2*i/N; var T=16*Math.pow(x,5)-20*Math.pow(x,3)+5*x;
+      var px=padX+(x+1)/2*(W-2*padX); var py=H/2 - T*(H/2-padY); pts.push(px.toFixed(1)+' '+py.toFixed(1));}
+    svg.appendChild(el('line',{x1:padX,y1:H/2,x2:W-padX,y2:H/2,class:'fig-axis'}));
+    svg.appendChild(el('line',{x1:padX,y1:padY,x2:W-padX,y2:padY,class:'fig-guide'}));
+    svg.appendChild(el('line',{x1:padX,y1:H-padY,x2:W-padX,y2:H-padY,class:'fig-guide'}));
+    svg.appendChild(el('path',{d:'M '+pts.join(' L '),class:'fig-stroke'}));
+  })();
+
+  // Конформная сетка: образ декартовой сетки под z -> z^2
+  (function(){var svg=document.getElementById('fig-conf'); if(!svg)return;
+    var W=200,H=78,a=0.18,b=1.25,lines=5,steps=26;
+    function map(x,y){return [x*x-y*y, 2*x*y];}
+    var us=[],vs=[],paths=[],k,t,xx,yy,m,row,umin=1e9,umax=-1e9,vmin=1e9,vmax=-1e9;
+    function addrow(arr){arr.forEach(function(p){if(p[0]<umin)umin=p[0];if(p[0]>umax)umax=p[0];if(p[1]<vmin)vmin=p[1];if(p[1]>vmax)vmax=p[1];});paths.push(arr);}
+    for(k=0;k<lines;k++){ xx=a+(b-a)*k/(lines-1); row=[];
+      for(t=0;t<=steps;t++){yy=a+(b-a)*t/steps; row.push(map(xx,yy));} addrow(row);}
+    for(k=0;k<lines;k++){ yy=a+(b-a)*k/(lines-1); row=[];
+      for(t=0;t<=steps;t++){xx=a+(b-a)*t/steps; row.push(map(xx,yy));} addrow(row);}
+    var padX=8,padY=8;
+    function sx(u){return padX+(u-umin)/(umax-umin)*(W-2*padX);}
+    function sy(v){return H-padY-(v-vmin)/(vmax-vmin)*(H-2*padY);}
+    paths.forEach(function(row){var d='M '+row.map(function(p){return sx(p[0]).toFixed(1)+' '+sy(p[1]).toFixed(1);}).join(' L ');
+      svg.appendChild(el('path',{d:d,class:'fig-stroke','stroke-width':'1.1'}));});
+  })();
+
+  // Конфигурация Шоттки: четыре парных диска
+  (function(){var svg=document.getElementById('fig-schottky'); if(!svg)return;
+    var cx=100,cy=39,R=27;
+    var circles=[[cx-58,cy,15],[cx-20,cy,15],[cx+20,cy,15],[cx+58,cy,15]];
+    // дуги, связывающие пары (внешние)
+    svg.appendChild(el('path',{d:'M '+(cx-58)+' '+(cy-15)+' Q '+cx+' '+(cy-34)+' '+(cx+58)+' '+(cy-15),class:'fig-guide'}));
+    svg.appendChild(el('path',{d:'M '+(cx-20)+' '+(cy+15)+' Q '+cx+' '+(cy+30)+' '+(cx+20)+' '+(cy+15),class:'fig-guide'}));
+    circles.forEach(function(c,i){
+      svg.appendChild(el('circle',{cx:c[0],cy:c[1],r:c[2],class:'fig-stroke',stroke:(i===0||i===3)?'#73B5AC':'#E48BB6','stroke-width':'1.4'}));
+    });
+  })();
+
+  /* ============ ШАПКА: фон при прокрутке ============ */
+  var nav=document.getElementById('nav');
+  function onScroll(){ if(window.scrollY>12) nav.classList.add('scrolled'); else nav.classList.remove('scrolled'); }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+
+  /* ============ ПОЯВЛЕНИЕ СЕКЦИЙ ============ */
+  var reveals=document.querySelectorAll('.reveal');
+  if(reduce){ reveals.forEach(function(r){r.classList.add('in');}); }
+  else{
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px',threshold:0.08});
+    reveals.forEach(function(r){io.observe(r);});
+  }
+
+  /* ============ АКТИВНЫЙ ПУНКТ НАВИГАЦИИ ============ */
+  var links=Array.prototype.slice.call(document.querySelectorAll('.nav__link'));
+  var map={}; links.forEach(function(l){var id=l.getAttribute('href').slice(1);var s=document.getElementById(id);if(s)map[id]=l;});
+  var secObserver=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){links.forEach(function(l){l.classList.remove('active');}); var l=map[e.target.id]; if(l)l.classList.add('active');}
+  });},{rootMargin:'-45% 0px -50% 0px'});
+  Object.keys(map).forEach(function(id){secObserver.observe(document.getElementById(id));});
+})();
+</script>
+</body>
+</html>
